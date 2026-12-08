@@ -1,26 +1,48 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --brand: #0f3d6e;
+  --brand-foreground: #ffffff;
+  --brand-soft: rgba(15, 61, 110, 0.14);
+  --surface: #f3f5f8;
+  --card: #ffffff;
+  --ink: #121417;
+  --muted: #526072;
+  --line: #d5dbe3;
+}
+
+.dark {
+  color-scheme: dark;
+  --surface: #0d1117;
+  --card: #161b22;
+  --ink: #f4f7fb;
+  --muted: #a8b3c2;
+  --line: #2d3642;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-background: var(--surface);
+  --color-foreground: var(--ink);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+input,
+select,
+textarea {
+  accent-color: var(--brand);
 }

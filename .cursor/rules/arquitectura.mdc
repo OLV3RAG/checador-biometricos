@@ -1,0 +1,41 @@
+---
+description: Convenciones Next.js, marca blanca y reglas de nómina de obra
+alwaysApply: true
+---
+
+# Arquitectura del checador
+
+## Stack
+
+- Next.js App Router, TypeScript estricto (`strict`) y Tailwind. Componentes de UI interactivos con `"use client"`. Alias `@/`.
+- Sin `any`. Fechas de negocio en `America/Mexico_City`. Dinero en MXN con `numeric` en BD y `number` en el motor.
+- Supabase solo a través de `src/lib/supabase/client.ts` y `server.ts` (`@supabase/ssr`). Si faltan `NEXT_PUBLIC_SUPABASE_URL` o `NEXT_PUBLIC_SUPABASE_ANON_KEY`, la app opera en fallback: semilla en memoria + `localStorage`, sin lanzar errores.
+- La lógica de raya vive en `src/lib/nomina-engine.ts` (funciones puras). La UI no recalcula salarios por su cuenta.
+
+## Marca blanca
+
+- Prohibido escribir en duro el nombre, RFC, logo o color de una constructora en componentes, sidebar, encabezados, recibos, Excel o reportes.
+- Toda identidad sale de `useEmpresa()` (`nombre_comercial`, `razon_social`, `rfc`, `logo_url`, `color_primario`, `tolerancia_minutos`, `retardos_por_falta`, `pago_septimo_dia`).
+- El color institucional se aplica con variables CSS (`--brand`), nunca con una clase de color fija de una empresa.
+- El título del documento y el favicon siguen a `nombre_comercial` y `logo_url`.
+
+```tsx
+// ❌ BAD
+<h1>Constructora Hernández</h1>
+
+// ✅ GOOD
+const { empresa } = useEmpresa();
+<h1>{empresa.nombre_comercial}</h1>
+```
+
+## Nómina de obra
+
+- Semana laboral: lunes a sábado. El domingo es séptimo día, no se checa en la matriz.
+- `dias_laborales` del horario usa ISO: 1 = lunes … 6 = sábado, 7 = domingo.
+- Entrada después de `hora_entrada + tolerancia_minutos` = `RETARDO`. Cada `retardos_por_falta` retardos no justificados generan 1 falta (descuento de un salario diario). Un retardo justificado no acumula.
+- Sin entrada en día laboral ya vencido = `FALTA`. Futuro, o hoy antes del cierre de tolerancia, = `PENDIENTE` (no descuenta ni paga).
+- Falta injustificada no se paga y baja la proporción del séptimo día. Falta justificada tampoco se paga, pero se reporta aparte.
+- `PERMISO_GOCE` paga el día y cuenta para el séptimo. `PERMISO_SIN_GOCE` no paga y no cuenta. `INCAPACIDAD` no la paga la empresa en esta pre-nómina.
+- Festivo trabajado: `salario_diario * factor_pago` (el factor ya incluye el día). Festivo descansado: un salario diario solo si `aplica_descanso_pagado`.
+- Séptimo día, si `pago_septimo_dia`: `(días que generan derecho / 6) * salario_diario`. Generan derecho asistencia, retardo, festivo trabajado y permiso con goce.
+- Neto semanal = días + festivos + séptimo − faltas por acumulación de retardos. Nunca negativo.
