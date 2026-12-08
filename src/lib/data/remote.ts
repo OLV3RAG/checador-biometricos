@@ -49,6 +49,7 @@ function mapEmpresa(row: EmpresaConfig): EmpresaConfig {
     retardos_por_falta: numero(row.retardos_por_falta, 3),
     pago_septimo_dia: Boolean(row.pago_septimo_dia),
     pin_kiosco: pinKioscoDe(row.pin_kiosco),
+    requerir_prueba_vida: row.requerir_prueba_vida !== false,
   };
 }
 

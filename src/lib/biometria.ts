@@ -15,6 +15,7 @@ export interface CajaRostro {
 export interface RostroLeido {
   descriptor: number[];
   caja: CajaRostro;
+  puntos: Array<{ x: number; y: number }>;
 }
 
 export interface CandidatoRostro {
@@ -89,10 +90,13 @@ export async function leerRostro(video: HTMLVideoElement): Promise<RostroLeido |
     .withFaceLandmarks()
     .withFaceDescriptor();
   if (!resultado || resultado.descriptor.length !== LONGITUD_DESCRIPTOR) return null;
+  const posiciones = resultado.landmarks.positions;
+  if (posiciones.length < 68) return null;
   const caja = resultado.detection.box;
   return {
     descriptor: Array.from(resultado.descriptor),
     caja: { x: caja.x, y: caja.y, ancho: caja.width, alto: caja.height },
+    puntos: posiciones.slice(0, 68).map((punto) => ({ x: punto.x, y: punto.y })),
   };
 }
 

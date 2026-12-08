@@ -16,7 +16,11 @@ export function leerEmpresa(): EmpresaConfig | null {
   try {
     const empresa = JSON.parse(raw) as EmpresaConfig;
     if (!empresa || typeof empresa.nombre_comercial !== "string" || !empresa.id) return null;
-    return { ...empresa, pin_kiosco: pinKioscoDe(empresa.pin_kiosco) };
+    return {
+      ...empresa,
+      pin_kiosco: pinKioscoDe(empresa.pin_kiosco),
+      requerir_prueba_vida: empresa.requerir_prueba_vida !== false,
+    };
   } catch {
     return null;
   }

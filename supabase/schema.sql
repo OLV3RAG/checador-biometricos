@@ -19,8 +19,12 @@ create table if not exists public.empresa_config (
   retardos_por_falta integer not null default 3 check (retardos_por_falta >= 1 and retardos_por_falta <= 30),
   pago_septimo_dia boolean not null default true,
   pin_kiosco text not null default '1234' check (pin_kiosco ~ '^[0-9]{4}$' or pin_kiosco ~ '^[0-9]{6}$'),
+  requerir_prueba_vida boolean not null default true,
   updated_at timestamptz not null default now()
 );
+
+alter table public.empresa_config
+  add column if not exists requerir_prueba_vida boolean not null default true;
 
 alter table public.empresa_config
   add column if not exists pin_kiosco text not null default '1234';

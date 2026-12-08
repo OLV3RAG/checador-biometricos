@@ -9,6 +9,7 @@ import { useEmpresa } from "@/context/EmpresaContext";
 import { descriptorValido, identificarRostro, type CoincidenciaRostro, type RostroLeido } from "@/lib/biometria";
 import { fechaDeInstante, fechaMX, formatoFechaLarga, formatoHora, formatoReloj } from "@/lib/dates";
 import { dentroDeRadio, distanciaMetros } from "@/lib/geo";
+import { avanzarVida, crearEstadoVida, VIGENCIA_VIDA_MS } from "@/lib/liveness";
 import { AVISO_SIN_RED, esFallaDeRed } from "@/lib/offline-queue";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { botonPrimario, campoClass, cn } from "@/lib/ui";
@@ -64,7 +65,13 @@ export default function KioscoPage() {
   const [pinError, setPinError] = useState<string | null>(null);
   const [autorizado, setAutorizado] = useState(false);
   const [pinRevisado, setPinRevisado] = useState(false);
+  const [progresoVida, setProgresoVida] = useState(0);
+  const [vidaHasta, setVidaHasta] = useState<number | null>(null);
   const vigente = useRef(0);
+  const vidaRef = useRef(crearEstadoVida());
+  const vidaHastaRef = useRef<number | null>(null);
+  const personaVida = useRef("");
+  const ausenciasRostro = useRef(0);
   const motor = useMotorBiometrico(true);
 
   const obrasActivas = useMemo(() => obras.filter((item) => item.activa), [obras]);
@@ -115,29 +122,68 @@ export default function KioscoPage() {
     candidatosRef.current = candidatos;
   }, [candidatos]);
 
+  const vidaVigente = vidaHasta !== null && (ahora === null || ahora.getTime() < vidaHasta);
+
+  function reiniciarVida() {
+    vidaRef.current = crearEstadoVida();
+    personaVida.current = "";
+    vidaHastaRef.current = null;
+    setProgresoVida((actual) => (actual === 0 ? actual : 0));
+    setVidaHasta((actual) => (actual === null ? actual : null));
+  }
+
   useSeguimientoRostro(
     motor.estado === "listo",
     () => camaraRef.current?.video() ?? null,
     () => camaraRef.current?.lienzo() ?? null,
     (rostro: RostroLeido | null) => {
       if (!rostro) {
+        ausenciasRostro.current += 1;
+        if (ausenciasRostro.current >= 3) reiniciarVida();
         if (Date.now() > vigente.current) {
           setCoincidencia((actual) => (actual === null ? actual : null));
           setAjeno((actual) => (actual ? false : actual));
         }
         return;
       }
+      ausenciasRostro.current = 0;
       const match = identificarRostro(rostro.descriptor, candidatosRef.current);
-      if (match) {
-        vigente.current = Date.now() + 3000;
-        setCoincidencia((actual) => (actual?.id === match.id ? actual : match));
-        setAjeno((actual) => (actual ? false : actual));
+      if (!match) {
+        vigente.current = 0;
+        setCoincidencia((actual) => (actual === null ? actual : null));
+        setAjeno(true);
+        reiniciarVida();
         return;
       }
-      vigente.current = 0;
-      setCoincidencia((actual) => (actual === null ? actual : null));
-      setAjeno(true);
+      vigente.current = Date.now() + 3000;
+      setCoincidencia((actual) => (actual?.id === match.id ? actual : match));
+      setAjeno((actual) => (actual ? false : actual));
+      if (!empresa.requerir_prueba_vida) return;
+      const ahoraMs = Date.now();
+      if (vidaHastaRef.current && ahoraMs >= vidaHastaRef.current) {
+        vidaHastaRef.current = null;
+        setVidaHasta(null);
+        vidaRef.current = crearEstadoVida();
+        setProgresoVida(0);
+      }
+      if (vidaHastaRef.current && ahoraMs < vidaHastaRef.current && personaVida.current === match.id) return;
+      if (personaVida.current !== match.id) {
+        personaVida.current = match.id;
+        vidaRef.current = crearEstadoVida();
+        vidaHastaRef.current = null;
+        setVidaHasta(null);
+        setProgresoVida(0);
+      }
+      const siguiente = avanzarVida(vidaRef.current, rostro.puntos, ahoraMs);
+      vidaRef.current = siguiente;
+      setProgresoVida((actual) => (actual === siguiente.progreso ? actual : siguiente.progreso));
+      if (!siguiente.superada) return;
+      const hasta = ahoraMs + VIGENCIA_VIDA_MS;
+      vidaHastaRef.current = hasta;
+      setVidaHasta(hasta);
+      setProgresoVida(1);
     },
+    empresa.requerir_prueba_vida && coincidencia !== null && !vidaVigente ? 140 : 400,
   );
 
   const hoy = ahora ? fechaMX(ahora) : null;
@@ -163,8 +209,9 @@ export default function KioscoPage() {
     ahora !== null &&
     ultimaChecada !== "" &&
     ahora.getTime() - new Date(ultimaChecada).getTime() < 2 * 60 * 1000;
-  const puedeEntrada = Boolean(trabajador) && !entrada && !bloqueado && !enviando;
-  const puedeSalida = Boolean(trabajador) && Boolean(entrada) && !salida && !bloqueado && !enviando;
+  const vidaLista = !empresa.requerir_prueba_vida || vidaVigente;
+  const puedeEntrada = Boolean(trabajador) && vidaLista && !entrada && !bloqueado && !enviando;
+  const puedeSalida = Boolean(trabajador) && vidaLista && Boolean(entrada) && !salida && !bloqueado && !enviando;
 
   const distancia =
     obra && posicion && obra.latitud != null && obra.longitud != null
@@ -233,6 +280,7 @@ export default function KioscoPage() {
       }
       setCoincidencia(null);
       vigente.current = 0;
+      reiniciarVida();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo registrar la checada");
     } finally {
@@ -339,6 +387,7 @@ export default function KioscoPage() {
               setCoincidencia(null);
               vigente.current = 0;
               setAjeno(false);
+              reiniciarVida();
             }}
           >
             {obrasActivas.length === 0 ? <option value="">Sin obras activas</option> : null}
@@ -356,6 +405,19 @@ export default function KioscoPage() {
             espejo
             claseVideo="h-[38vh] max-h-[38vh] w-full object-cover md:h-[42vh] md:max-h-[42vh] lg:aspect-[4/3] lg:h-auto lg:max-h-[46vh]"
           />
+          {empresa.requerir_prueba_vida && trabajador && !vidaVigente ? (
+            <div className="absolute inset-x-3 bottom-3 rounded-xl bg-black/70 px-3 py-2 text-white">
+              <p className="text-sm font-semibold">Parpadea o gira levemente la cabeza para confirmar</p>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/25" aria-hidden="true">
+                <div className="h-full rounded-full bg-emerald-400" style={{ width: `${Math.round(progresoVida * 100)}%` }} />
+              </div>
+            </div>
+          ) : null}
+          {empresa.requerir_prueba_vida && vidaVigente ? (
+            <p className="absolute inset-x-3 bottom-3 rounded-xl bg-emerald-700/90 px-3 py-2 text-sm font-semibold text-white">
+              Prueba de vida confirmada
+            </p>
+          ) : null}
           {motor.estado === "cargando" ? (
             <div className="absolute inset-0 grid place-items-center rounded-2xl bg-black/70 px-4 text-center text-base font-semibold text-white">
               Cargando motor biométrico...

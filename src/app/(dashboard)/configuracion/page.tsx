@@ -81,6 +81,7 @@ export default function ConfiguracionPage() {
         retardos_por_falta: retardos,
         pago_septimo_dia: draft.pago_septimo_dia,
         pin_kiosco: pin,
+        requerir_prueba_vida: draft.requerir_prueba_vida,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo guardar la configuración");
@@ -160,6 +161,14 @@ export default function ConfiguracionPage() {
         <label className="flex items-center gap-2 text-sm font-medium text-foreground">
           <input type="checkbox" checked={draft.pago_septimo_dia} onChange={(evento) => setDraft({ ...draft, pago_septimo_dia: evento.target.checked })} />
           Pagar séptimo día proporcional
+        </label>
+        <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <input
+            type="checkbox"
+            checked={draft.requerir_prueba_vida}
+            onChange={(evento) => setDraft({ ...draft, requerir_prueba_vida: evento.target.checked })}
+          />
+          Exigir prueba de vida en el kiosco (parpadeo o giro de cabeza)
         </label>
 
         <p className="text-xs text-muted">

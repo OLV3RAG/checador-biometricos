@@ -22,6 +22,7 @@ export interface Database {
           retardos_por_falta: number;
           pago_septimo_dia: boolean;
           pin_kiosco: string;
+          requerir_prueba_vida: boolean;
           updated_at: string;
         };
         Insert: {
@@ -35,6 +36,7 @@ export interface Database {
           retardos_por_falta?: number;
           pago_septimo_dia?: boolean;
           pin_kiosco?: string;
+          requerir_prueba_vida?: boolean;
           updated_at?: string;
         };
         Update: {
@@ -48,6 +50,7 @@ export interface Database {
           retardos_por_falta?: number;
           pago_septimo_dia?: boolean;
           pin_kiosco?: string;
+          requerir_prueba_vida?: boolean;
           updated_at?: string;
         };
         Relationships: [];

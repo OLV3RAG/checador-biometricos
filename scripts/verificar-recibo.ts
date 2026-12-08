@@ -14,6 +14,7 @@ const empresa: EmpresaConfig = {
   retardos_por_falta: 3,
   pago_septimo_dia: true,
   pin_kiosco: "1234",
+  requerir_prueba_vida: true,
   updated_at: "2026-12-08T00:00:00.000Z",
 };
 

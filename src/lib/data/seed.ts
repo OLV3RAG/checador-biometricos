@@ -16,6 +16,7 @@ export const EMPRESA_INICIAL: EmpresaConfig = {
   retardos_por_falta: 3,
   pago_septimo_dia: true,
   pin_kiosco: PIN_KIOSCO_INICIAL,
+  requerir_prueba_vida: true,
   updated_at: "2026-01-01T06:00:00.000Z",
 };
 

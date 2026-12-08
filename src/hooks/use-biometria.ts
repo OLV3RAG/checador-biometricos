@@ -56,16 +56,19 @@ export function useSeguimientoRostro(
   obtenerVideo: () => HTMLVideoElement | null,
   obtenerLienzo: () => HTMLCanvasElement | null,
   alVer: (rostro: RostroLeido | null) => void,
+  intervaloMs = INTERVALO_ROSTRO_MS,
 ): void {
   const alVerRef = useRef(alVer);
   const videoRef = useRef(obtenerVideo);
   const lienzoRef = useRef(obtenerLienzo);
+  const intervaloRef = useRef(intervaloMs);
 
   useEffect(() => {
     alVerRef.current = alVer;
     videoRef.current = obtenerVideo;
     lienzoRef.current = obtenerLienzo;
-  }, [alVer, obtenerLienzo, obtenerVideo]);
+    intervaloRef.current = intervaloMs;
+  }, [alVer, intervaloMs, obtenerLienzo, obtenerVideo]);
 
   useEffect(() => {
     if (!activo) return;
@@ -87,7 +90,7 @@ export function useSeguimientoRostro(
         const lienzo = lienzoRef.current();
         if (lienzo && video) dibujarCaja(lienzo, video, rostro?.caja ?? null);
         alVerRef.current(rostro);
-        const espera = INTERVALO_ROSTRO_MS - (performance.now() - inicio);
+        const espera = intervaloRef.current - (performance.now() - inicio);
         if (espera > 0) {
           await new Promise((resolver) => {
             window.setTimeout(resolver, espera);
