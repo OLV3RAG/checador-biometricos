@@ -134,7 +134,8 @@ export function useColaKiosco(opciones: {
         .filter((trabajador) => trabajador.activo)
         .map((trabajador) => ({
           ...trabajador,
-          foto_url: trabajador.foto_url?.startsWith("data:") ? null : trabajador.foto_url,
+          salario_diario: 0,
+          foto_url: null,
         })),
       guardadoEn: new Date().toISOString(),
     };

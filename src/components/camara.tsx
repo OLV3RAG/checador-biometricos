@@ -12,8 +12,8 @@ export interface CamaraHandle {
 
 export const Camara = forwardRef<
   CamaraHandle,
-  { activa: boolean; className?: string; espejo?: boolean }
->(function Camara({ activa, className, espejo = false }, ref) {
+  { activa: boolean; className?: string; claseVideo?: string; espejo?: boolean }
+>(function Camara({ activa, className, claseVideo, espejo = false }, ref) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const lienzoRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -70,7 +70,13 @@ export const Camara = forwardRef<
           espejo && "-scale-x-100",
         )}
       >
-        <video ref={videoRef} autoPlay playsInline muted className="aspect-[4/3] w-full object-cover" />
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          className={cn("w-full object-cover", claseVideo ?? "aspect-[4/3]")}
+        />
         <canvas ref={lienzoRef} className="pointer-events-none absolute inset-0 h-full w-full" />
       </div>
       {error ? <p className="mt-2 text-sm text-red-700 dark:text-red-200">{error}</p> : null}

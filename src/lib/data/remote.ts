@@ -156,6 +156,51 @@ export async function subirBlobEvidencia(registroId: string, foto: Blob): Promis
   return ruta;
 }
 
+const COLUMNAS_TRABAJADOR_KIOSCO =
+  "id, numero_empleado, nombre_completo, puesto, obra_id, horario_id, descriptor_facial, activo";
+
+export async function cargarDatosKiosco(): Promise<DatosOperacion> {
+  const supabase = getBrowserClient();
+  const desde = `${sumarDias(fechaMX(new Date()), -2)}T00:00:00-06:00`;
+  const [obras, trabajadores, registros] = await Promise.all([
+    supabase
+      .from("obras")
+      .select("id, nombre, codigo_obra, direccion, latitud, longitud, radio_metros, activa, created_at")
+      .eq("activa", true)
+      .order("nombre"),
+    supabase.from("trabajadores").select(COLUMNAS_TRABAJADOR_KIOSCO).eq("activo", true).order("numero_empleado"),
+    supabase
+      .from("registros_checadas")
+      .select("id, trabajador_id, obra_id, tipo, fecha_hora, latitud, longitud, dentro_geocerca, foto_evidencia_url, origen, synced")
+      .gte("fecha_hora", desde)
+      .order("fecha_hora"),
+  ]);
+  for (const resultado of [obras, trabajadores, registros]) {
+    if (resultado.error) fallo(resultado.error.message);
+  }
+
+  return {
+    obras: (obras.data ?? []).map(mapObra),
+    horarios: [],
+    trabajadores: (trabajadores.data ?? []).map((fila) => ({
+      id: fila.id,
+      numero_empleado: fila.numero_empleado,
+      nombre_completo: fila.nombre_completo,
+      puesto: fila.puesto,
+      obra_id: fila.obra_id,
+      horario_id: fila.horario_id,
+      descriptor_facial: descriptor(fila.descriptor_facial),
+      activo: fila.activo,
+      salario_diario: 0,
+      foto_url: null,
+      created_at: "",
+    })),
+    festivos: [],
+    registros: registros.data ?? [],
+    incidencias: [],
+  };
+}
+
 export async function cargarDatosRemotos(): Promise<DatosOperacion> {
   const supabase = getBrowserClient();
   const desde = `${sumarDias(fechaMX(new Date()), -120)}T00:00:00-06:00`;

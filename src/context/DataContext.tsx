@@ -1,9 +1,11 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { DiaFestivo, Incidencia, Obra, RegistroChecada, Trabajador } from "@/types/database";
 import { guardarDatos, leerDatos } from "@/lib/data/persist";
 import {
+  cargarDatosKiosco,
   cargarDatosRemotos,
   eliminarFestivoRemoto,
   eliminarObraRemota,
@@ -69,6 +71,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const datosRef = useRef<DatosOperacion | null>(null);
   const modeRef = useRef<ModoDatos>("fallback");
+  const esKiosco = usePathname().startsWith("/kiosco");
 
   useEffect(() => {
     let vivo = true;
@@ -76,7 +79,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     async function cargar() {
       if (isSupabaseConfigured()) {
         try {
-          const remotos = await cargarDatosRemotos();
+          const remotos = esKiosco ? await cargarDatosKiosco() : await cargarDatosRemotos();
           if (!vivo) return;
           modeRef.current = "supabase";
           datosRef.current = remotos;
@@ -97,10 +100,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const locales = leerDatos() ?? crearDatosSemilla();
       if (!leerDatos()) guardarDatos(locales);
       if (!vivo) return;
+      const visibles = esKiosco
+        ? { ...locales, trabajadores: locales.trabajadores.map((trabajador) => ({ ...trabajador, salario_diario: 0 })) }
+        : locales;
       modeRef.current = "fallback";
-      datosRef.current = locales;
+      datosRef.current = visibles;
       setMode("fallback");
-      setDatos(locales);
+      setDatos(visibles);
       setReady(true);
     }
 
@@ -108,12 +114,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [esKiosco]);
 
   function aplicar(siguiente: DatosOperacion) {
     datosRef.current = siguiente;
     setDatos(siguiente);
-    if (modeRef.current === "fallback") guardarDatos(siguiente);
+    if (modeRef.current !== "fallback") return;
+    if (!esKiosco) {
+      guardarDatos(siguiente);
+      return;
+    }
+    const guardados = leerDatos();
+    if (!guardados) return;
+    guardarDatos({ ...guardados, registros: siguiente.registros });
   }
 
   async function mutar(remoto: () => Promise<void>, producir: (actual: DatosOperacion) => DatosOperacion) {

@@ -53,8 +53,6 @@ export default function KioscoPage() {
   const ahora = useAhora(1000);
   const camaraRef = useRef<CamaraHandle>(null);
   const [obraElegida, setObraElegida] = useState<string | null>(null);
-  const [busqueda, setBusqueda] = useState("");
-  const [trabajadorId, setTrabajadorId] = useState("");
   const [posicion, setPosicion] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [coincidencia, setCoincidencia] = useState<CoincidenciaRostro | null>(null);
@@ -143,27 +141,12 @@ export default function KioscoPage() {
   );
 
   const hoy = ahora ? fechaMX(ahora) : null;
-  const consulta = busqueda.trim().toLowerCase();
-  const cuadrilla = useMemo(
-    () =>
-      trabajadores.filter((trabajador) => {
-        if (!trabajador.activo || trabajador.obra_id !== obraId) return false;
-        if (!consulta) return true;
-        return (
-          trabajador.nombre_completo.toLowerCase().includes(consulta) ||
-          trabajador.numero_empleado.includes(consulta)
-        );
-      }),
-    [consulta, obraId, trabajadores],
-  );
   const registrosVisibles = useMemo(() => {
     const ids = new Set(registros.map((item) => item.id));
     return [...registros, ...cola.locales.filter((item) => !ids.has(item.id))];
   }, [cola.locales, registros]);
-  const identificado =
+  const trabajador =
     trabajadores.find((item) => item.id === coincidencia?.id && item.activo && item.obra_id === obraId) ?? null;
-  const manual = trabajadores.find((item) => item.id === trabajadorId && item.obra_id === obraId) ?? null;
-  const trabajador = identificado ?? manual;
   const delDia =
     hoy && trabajador
       ? registrosVisibles.filter(
@@ -173,6 +156,15 @@ export default function KioscoPage() {
       : [];
   const entrada = delDia.find((registro) => registro.tipo === "ENTRADA");
   const salida = delDia.find((registro) => registro.tipo === "SALIDA");
+  const ultimaChecada = delDia.reduce<string>((reciente, registro) =>
+    registro.fecha_hora > reciente ? registro.fecha_hora : reciente,
+  "");
+  const bloqueado =
+    ahora !== null &&
+    ultimaChecada !== "" &&
+    ahora.getTime() - new Date(ultimaChecada).getTime() < 2 * 60 * 1000;
+  const puedeEntrada = Boolean(trabajador) && !entrada && !bloqueado && !enviando;
+  const puedeSalida = Boolean(trabajador) && Boolean(entrada) && !salida && !bloqueado && !enviando;
 
   const distancia =
     obra && posicion && obra.latitud != null && obra.longitud != null
@@ -196,6 +188,8 @@ export default function KioscoPage() {
 
   async function registrar(tipo: TipoChecada) {
     if (!obra || !trabajador || !ahora) return;
+    if (tipo === "ENTRADA" && !puedeEntrada) return;
+    if (tipo === "SALIDA" && !puedeSalida) return;
     setEnviando(true);
     setError(null);
     const foto = camaraRef.current?.capturar() ?? null;
@@ -237,10 +231,8 @@ export default function KioscoPage() {
           setComprobante({ ...comprobanteBase, enCola: true });
         }
       }
-      setTrabajadorId("");
       setCoincidencia(null);
       vigente.current = 0;
-      setBusqueda("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo registrar la checada");
     } finally {
@@ -294,14 +286,29 @@ export default function KioscoPage() {
     );
   }
 
+  const textoEntrada = entrada
+    ? "Entrada ya registrada"
+    : bloqueado
+      ? "Espera 2 minutos"
+      : dentro || !obra?.latitud
+        ? "Registrar entrada"
+        : "Entrada fuera de geocerca";
+  const textoSalida = salida
+    ? "Salida ya registrada"
+    : bloqueado
+      ? "Espera 2 minutos"
+      : dentro || !obra?.latitud
+        ? "Registrar salida"
+        : "Salida fuera de geocerca";
+
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
-      <header className="flex items-center justify-between gap-4 border-b border-line px-4 py-4 md:px-8">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-3 py-2 md:px-6 md:py-4">
         <Marca detalle={obra?.nombre ?? "Kiosco de obra"} />
         <div className="text-right">
           <p
             className={cn(
-              "mb-1 text-xs font-semibold",
+              "text-[11px] font-semibold md:mb-1 md:text-xs",
               cola.enLinea ? "text-emerald-700 dark:text-emerald-200" : "text-amber-800 dark:text-amber-100",
             )}
           >
@@ -309,160 +316,121 @@ export default function KioscoPage() {
             {" · "}
             {cola.pendientes} {cola.pendientes === 1 ? "pendiente" : "pendientes"}
           </p>
-          <p className="text-4xl font-semibold tabular-nums text-foreground md:text-6xl">
+          <p className="text-3xl font-semibold tabular-nums text-foreground md:text-6xl">
             {ahora ? formatoReloj(ahora) : "--:--:--"}
           </p>
-          <p className="text-sm text-muted">{ahora ? formatoFechaLarga(ahora) : ""}</p>
+          <p className="hidden text-sm text-muted md:block">{ahora ? formatoFechaLarga(ahora) : ""}</p>
         </div>
       </header>
       {cola.avisoCola ? (
-        <p className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-950 dark:border-amber-300/40 dark:bg-amber-300/10 dark:text-amber-100">
+        <p className="shrink-0 border-b border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-950 dark:border-amber-300/40 dark:bg-amber-300/10 dark:text-amber-100">
           {cola.avisoCola}
         </p>
       ) : null}
 
-      <div className="grid flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] lg:p-6">
-        <section className="flex min-h-0 flex-col gap-3">
-          <label className="text-sm font-semibold text-foreground">
-            Obra
-            <select
-              className={`${campoClass} mt-1 min-h-14 text-base`}
-              value={obraId}
-              onChange={(evento) => {
-                setObraElegida(evento.target.value);
-                setTrabajadorId("");
-                setCoincidencia(null);
-                vigente.current = 0;
-                setAjeno(false);
-              }}
-            >
-              {obrasActivas.length === 0 ? <option value="">Sin obras activas</option> : null}
-              {obrasActivas.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.nombre}
-                </option>
-              ))}
-            </select>
-          </label>
-          <input
-            className={`${campoClass} min-h-14 text-base`}
-            placeholder="Buscar por nombre o número"
-            value={busqueda}
-            onChange={(evento) => setBusqueda(evento.target.value)}
-          />
-          <div className="grid flex-1 content-start gap-2 overflow-y-auto sm:grid-cols-2">
-            {ready && cuadrilla.length === 0 ? (
-              <p className="text-sm text-muted">No hay trabajadores activos en esta obra.</p>
-            ) : null}
-            {cuadrilla.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTrabajadorId(item.id)}
-                className={cn(
-                  "flex min-h-20 items-center gap-3 rounded-2xl border px-3 py-3 text-left",
-                  item.id === trabajadorId ? "border-brand bg-brand-soft" : "border-line bg-card",
-                )}
-              >
-                <Avatar nombre={item.nombre_completo} foto={item.foto_url} className="h-14 w-14" />
-                <span>
-                  <span className="block text-base font-semibold text-foreground">{item.nombre_completo}</span>
-                  <span className="block text-sm text-muted">
-                    {item.numero_empleado} · {item.puesto}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="flex flex-col gap-4">
-          <div className="relative">
-            <Camara ref={camaraRef} activa espejo />
-            {motor.estado === "cargando" ? (
-              <div className="absolute inset-0 grid place-items-center rounded-2xl bg-black/70 px-4 text-center text-lg font-semibold text-white">
-                Cargando motor biométrico...
-              </div>
-            ) : null}
-            {motor.estado === "error" ? (
-              <div className="absolute inset-0 grid content-center justify-items-center gap-3 rounded-2xl bg-black/75 px-4 text-center text-white">
-                <p className="text-base font-semibold">No se pudo cargar el motor biométrico.</p>
-                <button type="button" className="min-h-11 rounded-lg bg-white px-4 font-semibold text-black" onClick={motor.reintentar}>
-                  Reintentar
-                </button>
-              </div>
-            ) : null}
-          </div>
-          <div aria-live="polite" className="rounded-2xl border border-line bg-card px-4 py-3">
-            {identificado ? (
-              <div className="flex items-center gap-3">
-                <Avatar nombre={identificado.nombre_completo} foto={identificado.foto_url} className="h-16 w-16" />
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-200">
-                    Identificado
-                  </p>
-                  <p className="text-xl font-semibold text-foreground">{identificado.nombre_completo}</p>
-                  <p className="text-sm text-muted">
-                    {identificado.puesto} · {identificado.numero_empleado}
-                  </p>
-                </div>
-              </div>
-            ) : manual ? (
-              <p className="text-sm text-foreground">
-                Selección manual · {manual.nombre_completo} · {manual.puesto} · {manual.numero_empleado}
-              </p>
-            ) : ajeno ? (
-              <p className="text-sm font-medium text-foreground">Rostro no registrado en esta obra.</p>
-            ) : (
-              <p className="text-sm text-muted">Acerca el rostro a la cámara para identificar.</p>
-            )}
-          </div>
-          <div
-            className={cn(
-              "rounded-2xl border px-4 py-3 text-sm font-semibold",
-              dentro
-                ? "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-400/40 dark:bg-emerald-400/10 dark:text-emerald-100"
-                : "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-300/40 dark:bg-amber-300/10 dark:text-amber-100",
-            )}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-3 pt-2 md:gap-3 md:px-6 md:pt-4">
+        <label className="shrink-0 text-sm font-semibold text-foreground">
+          Obra
+          <select
+            className={`${campoClass} mt-1 min-h-11 text-base md:min-h-14`}
+            value={obraId}
+            onChange={(evento) => {
+              setObraElegida(evento.target.value);
+              setCoincidencia(null);
+              vigente.current = 0;
+              setAjeno(false);
+            }}
           >
-            {estadoGps}
-            {posicion ? (
-              <span className="mt-1 block font-normal">
-                {posicion.lat.toFixed(5)}, {posicion.lng.toFixed(5)}
-              </span>
-            ) : null}
-          </div>
-          {trabajador ? (
-            <p className="text-sm text-foreground">
-              {entrada ? `Entrada ${formatoHora(entrada.fecha_hora)}` : "Sin entrada hoy"}
-              {salida ? ` · Salida ${formatoHora(salida.fecha_hora)}` : ""}
-            </p>
-          ) : (
-            <p className="text-sm text-muted">Selecciona a quien va a checar.</p>
-          )}
-          {error ? <p className="text-sm font-medium text-red-700 dark:text-red-200">{error}</p> : null}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              disabled={!trabajador || Boolean(entrada) || enviando}
-              onClick={() => void registrar("ENTRADA")}
-              className="min-h-24 rounded-2xl bg-emerald-700 px-4 text-2xl font-semibold text-white disabled:opacity-40"
-            >
-              {dentro || !obra?.latitud ? "Registrar entrada" : "Entrada fuera de geocerca"}
-            </button>
-            <button
-              type="button"
-              disabled={!trabajador || !entrada || Boolean(salida) || enviando}
-              onClick={() => void registrar("SALIDA")}
-              className="min-h-24 rounded-2xl bg-brand px-4 text-2xl font-semibold text-brand-foreground disabled:opacity-40"
-            >
-              {dentro || !obra?.latitud ? "Registrar salida" : "Salida fuera de geocerca"}
-            </button>
-          </div>
-          {empresaLista && mode === "fallback" && !isSupabaseConfigured() ? (
-            <p className="text-xs text-muted">Kiosco en modo local para {empresa.nombre_comercial}.</p>
+            {obrasActivas.length === 0 ? <option value="">Sin obras activas</option> : null}
+            {obrasActivas.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="relative min-h-0">
+          <Camara
+            ref={camaraRef}
+            activa
+            espejo
+            claseVideo="h-[38vh] max-h-[38vh] w-full object-cover md:h-[42vh] md:max-h-[42vh] lg:aspect-[4/3] lg:h-auto lg:max-h-[46vh]"
+          />
+          {motor.estado === "cargando" ? (
+            <div className="absolute inset-0 grid place-items-center rounded-2xl bg-black/70 px-4 text-center text-base font-semibold text-white">
+              Cargando motor biométrico...
+            </div>
           ) : null}
-        </section>
+          {motor.estado === "error" ? (
+            <div className="absolute inset-0 grid content-center justify-items-center gap-3 rounded-2xl bg-black/75 px-4 text-center text-white">
+              <p className="text-sm font-semibold">No se pudo cargar el motor biométrico.</p>
+              <button type="button" className="min-h-11 rounded-lg bg-white px-4 font-semibold text-black" onClick={motor.reintentar}>
+                Reintentar
+              </button>
+            </div>
+          ) : null}
+        </div>
+        <div aria-live="polite" className="shrink-0 rounded-2xl border border-line bg-card px-3 py-2">
+          {trabajador ? (
+            <div className="flex items-center gap-3">
+              <Avatar nombre={trabajador.nombre_completo} foto={null} className="h-12 w-12" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-200">
+                  Identificado
+                </p>
+                <p className="truncate text-lg font-semibold text-foreground">{trabajador.nombre_completo}</p>
+                <p className="truncate text-sm text-muted">
+                  {trabajador.puesto} · {trabajador.numero_empleado}
+                  {entrada ? ` · Entrada ${formatoHora(entrada.fecha_hora)}` : ""}
+                  {salida ? ` · Salida ${formatoHora(salida.fecha_hora)}` : ""}
+                </p>
+              </div>
+            </div>
+          ) : ajeno ? (
+            <p className="text-sm font-medium text-foreground">Rostro no registrado en esta obra.</p>
+          ) : (
+            <p className="text-sm text-muted">Acerca el rostro a la cámara para identificar.</p>
+          )}
+        </div>
+        <div
+          className={cn(
+            "shrink-0 rounded-2xl border px-3 py-2 text-sm font-semibold",
+            dentro
+              ? "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-400/40 dark:bg-emerald-400/10 dark:text-emerald-100"
+              : "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-300/40 dark:bg-amber-300/10 dark:text-amber-100",
+          )}
+        >
+          {estadoGps}
+          {posicion ? (
+            <span className="mt-0.5 block font-normal">
+              {posicion.lat.toFixed(5)}, {posicion.lng.toFixed(5)}
+            </span>
+          ) : null}
+          {bloqueado ? <span className="mt-0.5 block font-normal">Espera 2 minutos para otra checada.</span> : null}
+        </div>
+        {error ? <p className="shrink-0 text-sm font-medium text-red-700 dark:text-red-200">{error}</p> : null}
+        {empresaLista && mode === "fallback" && !isSupabaseConfigured() ? (
+          <p className="shrink-0 text-xs text-muted">Kiosco en modo local para {empresa.nombre_comercial}.</p>
+        ) : null}
+      </div>
+
+      <div className="sticky bottom-0 z-30 grid shrink-0 grid-cols-2 gap-2 border-t border-line bg-background px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:gap-3 md:px-6">
+        <button
+          type="button"
+          disabled={!puedeEntrada}
+          onClick={() => void registrar("ENTRADA")}
+          className="min-h-16 rounded-2xl bg-emerald-700 px-3 text-lg font-semibold text-white disabled:opacity-40 md:min-h-24 md:text-2xl"
+        >
+          {textoEntrada}
+        </button>
+        <button
+          type="button"
+          disabled={!puedeSalida}
+          onClick={() => void registrar("SALIDA")}
+          className="min-h-16 rounded-2xl bg-brand px-3 text-lg font-semibold text-brand-foreground disabled:opacity-40 md:min-h-24 md:text-2xl"
+        >
+          {textoSalida}
+        </button>
       </div>
 
       {comprobante ? (
