@@ -1,6 +1,7 @@
 import type {
   DiaFestivo,
   Horario,
+  AjusteNominaSemanal,
   Incidencia,
   Obra,
   RegistroChecada,
@@ -14,6 +15,7 @@ export interface DatosOperacion {
   festivos: DiaFestivo[];
   registros: RegistroChecada[];
   incidencias: Incidencia[];
+  ajustes: AjusteNominaSemanal[];
 }
 
 export const PUESTOS = [

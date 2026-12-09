@@ -12,7 +12,7 @@ import { useSemana } from "@/hooks/use-tiempo";
 
 export default function DashboardPage() {
   const { empresa, ready: empresaLista } = useEmpresa();
-  const { ready, trabajadores, obras, horarios, festivos, registros, incidencias } = useDatos();
+  const { ready, trabajadores, obras, horarios, festivos, registros, incidencias, ajustes } = useDatos();
   const { ahora, lunes } = useSemana();
 
   const activos = useMemo(
@@ -36,9 +36,12 @@ export default function DashboardPage() {
       toleranciaMinutos: empresa.tolerancia_minutos,
       retardosPorFalta: empresa.retardos_por_falta,
       pagoSeptimoDia: empresa.pago_septimo_dia,
+      factorHoraExtraDoble: empresa.factor_hora_extra_doble,
+      factorHoraExtraTriple: empresa.factor_hora_extra_triple,
+      ajustes,
       ahora,
     });
-  }, [activos, ahora, empresa, festivos, horarios, incidencias, lunes, registros]);
+  }, [activos, ahora, ajustes, empresa, festivos, horarios, incidencias, lunes, registros]);
 
   if (!ready || !empresaLista || !ahora || !lunes) return <Cargando />;
 

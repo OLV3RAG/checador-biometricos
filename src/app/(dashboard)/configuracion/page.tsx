@@ -69,6 +69,16 @@ export default function ConfiguracionPage() {
       setError("El PIN del kiosco debe tener 4 o 6 dígitos.");
       return;
     }
+    const factorDoble = Number(draft.factor_hora_extra_doble);
+    const factorTriple = Number(draft.factor_hora_extra_triple);
+    if (!Number.isFinite(factorDoble) || factorDoble < 0 || factorDoble > 10) {
+      setError("El factor de hora extra doble debe estar entre 0 y 10.");
+      return;
+    }
+    if (!Number.isFinite(factorTriple) || factorTriple < 0 || factorTriple > 10) {
+      setError("El factor de hora extra triple debe estar entre 0 y 10.");
+      return;
+    }
     setGuardando(true);
     setError(null);
     try {
@@ -82,6 +92,8 @@ export default function ConfiguracionPage() {
         pago_septimo_dia: draft.pago_septimo_dia,
         pin_kiosco: pin,
         requerir_prueba_vida: draft.requerir_prueba_vida,
+        factor_hora_extra_doble: factorDoble,
+        factor_hora_extra_triple: factorTriple,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo guardar la configuración");
@@ -143,6 +155,15 @@ export default function ConfiguracionPage() {
           <label className="text-sm font-medium text-foreground">
             Retardos que generan una falta
             <input className={`${campoClass} mt-1`} inputMode="numeric" value={draft.retardos_por_falta} onChange={(evento) => setDraft({ ...draft, retardos_por_falta: Number(evento.target.value) })} />
+          </label>
+          <label className="text-sm font-medium text-foreground">
+            Factor hora extra doble
+            <input className={`${campoClass} mt-1`} inputMode="decimal" value={draft.factor_hora_extra_doble} onChange={(evento) => setDraft({ ...draft, factor_hora_extra_doble: Number(evento.target.value) })} />
+            <span className="mt-1 block text-xs text-muted">Se multiplica por salario diario / 8.</span>
+          </label>
+          <label className="text-sm font-medium text-foreground">
+            Factor hora extra triple
+            <input className={`${campoClass} mt-1`} inputMode="decimal" value={draft.factor_hora_extra_triple} onChange={(evento) => setDraft({ ...draft, factor_hora_extra_triple: Number(evento.target.value) })} />
           </label>
           <label className="text-sm font-medium text-foreground">
             PIN del kiosco

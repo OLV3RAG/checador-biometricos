@@ -44,10 +44,15 @@ export async function exportarRayaSemanal(parametros: {
     "Retardos",
     "Faltas directas",
     "Faltas por retardos",
-    "Pago de días",
-    "Pago festivos",
+    "Salario base",
     "Séptimo día",
-    "Descuento por retardos",
+    "Festivos",
+    "Horas extra",
+    "Bonos/Destajo",
+    "Faltas por retardos",
+    "Préstamos",
+    "Infonavit",
+    "Otras deducciones",
     "Neto devengado",
     "Neto estimado",
   ];
@@ -64,9 +69,14 @@ export async function exportarRayaSemanal(parametros: {
     resultado.faltasDirectas,
     resultado.faltasGeneradasPorRetardos,
     resultado.pagoDias,
-    resultado.pagoFestivos,
     resultado.septimoDia,
+    resultado.pagoFestivos,
+    resultado.pagoHorasExtra,
+    resultado.bonosDestajo,
     resultado.descuentoRetardos,
+    resultado.deduccionPrestamo,
+    resultado.deduccionInfonavit,
+    resultado.otrasDeducciones,
     resultado.salarioNetoSemanal,
     resultado.salarioEstimadoSemanal,
   ]);
@@ -93,24 +103,12 @@ export async function exportarRayaSemanal(parametros: {
     columnas,
     ...cuerpo,
     [],
-    [
-      "",
-      "",
-      "",
-      "Totales",
-      "",
-      ...encabezadosDias.map(() => ""),
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      Math.round(totales.devengado * 100) / 100,
-      Math.round(totales.estimado * 100) / 100,
-    ],
+    columnas.map((columna, indice) => {
+      if (indice === 3) return "Totales";
+      if (indice === columnas.length - 2) return Math.round(totales.devengado * 100) / 100;
+      if (indice === columnas.length - 1) return Math.round(totales.estimado * 100) / 100;
+      return columna ? "" : "";
+    }),
   ];
 
   const libro = XLSX.utils.book_new();

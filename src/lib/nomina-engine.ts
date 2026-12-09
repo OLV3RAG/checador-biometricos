@@ -48,6 +48,13 @@ export interface ResultadoNominaTrabajador {
   pagoFestivos: number;
   septimoDia: number;
   descuentoRetardos: number;
+  pagoHorasExtra: number;
+  bonosDestajo: number;
+  deduccionPrestamo: number;
+  deduccionInfonavit: number;
+  otrasDeducciones: number;
+  totalPercepciones: number;
+  totalDeducciones: number;
   salarioNetoSemanal: number;
   salarioEstimadoSemanal: number;
 }
@@ -62,7 +69,21 @@ export interface EntradaNomina {
   toleranciaMinutos: number;
   retardosPorFalta: number;
   pagoSeptimoDia: boolean;
+  factorHoraExtraDoble?: number;
+  factorHoraExtraTriple?: number;
+  ajustes?: AjusteNominaCalculo[];
   ahora?: Date;
+}
+
+export interface AjusteNominaCalculo {
+  trabajador_id: string;
+  semana_inicio: string;
+  horas_extra_dobles: number;
+  horas_extra_triples: number;
+  bonos_destajo: number;
+  deduccion_prestamo: number;
+  deduccion_infonavit: number;
+  otras_deducciones: number;
 }
 
 const HORARIO_DEFECTO: Horario = {
@@ -87,6 +108,16 @@ export const ETIQUETA_ESTADO: Record<EstadoDia, string> = {
 
 function redondear(valor: number): number {
   return Math.round((valor + Number.EPSILON) * 100) / 100;
+}
+
+function montoNoNegativo(valor: number | undefined): number {
+  const numero = Number(valor);
+  return redondear(Math.max(0, Number.isFinite(numero) ? numero : 0));
+}
+
+function factorPago(valor: number | undefined, respaldo: number): number {
+  const numero = Number(valor);
+  return redondear(Math.max(0, Number.isFinite(numero) ? numero : respaldo));
 }
 
 function esLaboral(horario: Horario, fecha: string): boolean {
@@ -324,7 +355,15 @@ export function calcularNominaSemanal(entrada: EntradaNomina): ResultadoNominaTr
   const minutosAhora = minutosDesdeMedianoche(ahora.toISOString());
   const tolerancia = Math.max(0, entrada.toleranciaMinutos);
   const umbral = Math.max(1, Math.floor(entrada.retardosPorFalta));
-  const fechas = diasLaboralesDeSemana(entrada.lunes.slice(0, 10));
+  const lunes = entrada.lunes.slice(0, 10);
+  const factorDoble = factorPago(entrada.factorHoraExtraDoble, 2);
+  const factorTriple = factorPago(entrada.factorHoraExtraTriple, 3);
+  const ajustes = new Map(
+    (entrada.ajustes ?? [])
+      .filter((ajuste) => ajuste.semana_inicio.slice(0, 10) === lunes)
+      .map((ajuste) => [ajuste.trabajador_id, ajuste]),
+  );
+  const fechas = diasLaboralesDeSemana(lunes);
   const horarios = new Map(entrada.horarios.map((horario) => [horario.id, horario]));
   const festivos = new Map(entrada.festivos.map((festivo) => [festivo.fecha.slice(0, 10), festivo]));
   const incidencias = agruparIncidencias(entrada.incidencias);
@@ -351,12 +390,68 @@ export function calcularNominaSemanal(entrada: EntradaNomina): ResultadoNominaTr
       proyectarDia(item, festivos.get(item.fecha), esLaboral(horario, item.fecha), salario),
     );
     const estimados = totales(proyectados, salario, entrada.pagoSeptimoDia, umbral);
+    const complemento = complementar(
+      salario,
+      trabajador.prestamo_semanal,
+      trabajador.infonavit_semanal,
+      ajustes.get(trabajador.id),
+      factorDoble,
+      factorTriple,
+    );
+    const cerrar = (base: ReturnType<typeof totales>) =>
+      redondear(
+        Math.max(
+          0,
+          base.pagoDias +
+            base.pagoFestivos +
+            base.septimoDia +
+            complemento.pagoHorasExtra +
+            complemento.bonosDestajo -
+            base.descuentoRetardos -
+            complemento.deducciones,
+        ),
+      );
 
     return {
       trabajadorId: trabajador.id,
       dias,
       ...reales,
-      salarioEstimadoSemanal: estimados.salarioNetoSemanal,
+      ...complemento,
+      totalPercepciones: redondear(
+        reales.pagoDias + reales.pagoFestivos + reales.septimoDia + complemento.pagoHorasExtra + complemento.bonosDestajo,
+      ),
+      totalDeducciones: redondear(reales.descuentoRetardos + complemento.deducciones),
+      salarioNetoSemanal: cerrar(reales),
+      salarioEstimadoSemanal: cerrar(estimados),
     };
   });
+}
+
+function complementar(
+  salario: number,
+  prestamoFijo: number,
+  infonavitFijo: number,
+  ajuste: AjusteNominaCalculo | undefined,
+  factorDoble: number,
+  factorTriple: number,
+) {
+  const hora = salario / 8;
+  const pagoHorasExtra = redondear(
+    montoNoNegativo(ajuste?.horas_extra_dobles) * hora * factorDoble +
+      montoNoNegativo(ajuste?.horas_extra_triples) * hora * factorTriple,
+  );
+  const bonosDestajo = montoNoNegativo(ajuste?.bonos_destajo);
+  const deduccionPrestamo = redondear(montoNoNegativo(prestamoFijo) + montoNoNegativo(ajuste?.deduccion_prestamo));
+  const deduccionInfonavit = redondear(
+    montoNoNegativo(infonavitFijo) + montoNoNegativo(ajuste?.deduccion_infonavit),
+  );
+  const otrasDeducciones = montoNoNegativo(ajuste?.otras_deducciones);
+  return {
+    pagoHorasExtra,
+    bonosDestajo,
+    deduccionPrestamo,
+    deduccionInfonavit,
+    otrasDeducciones,
+    deducciones: redondear(deduccionPrestamo + deduccionInfonavit + otrasDeducciones),
+  };
 }

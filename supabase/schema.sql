@@ -20,11 +20,19 @@ create table if not exists public.empresa_config (
   pago_septimo_dia boolean not null default true,
   pin_kiosco text not null default '1234' check (pin_kiosco ~ '^[0-9]{4}$' or pin_kiosco ~ '^[0-9]{6}$'),
   requerir_prueba_vida boolean not null default true,
+  factor_hora_extra_doble numeric(8,2) not null default 2.0 check (factor_hora_extra_doble >= 0),
+  factor_hora_extra_triple numeric(8,2) not null default 3.0 check (factor_hora_extra_triple >= 0),
   updated_at timestamptz not null default now()
 );
 
 alter table public.empresa_config
   add column if not exists requerir_prueba_vida boolean not null default true;
+
+alter table public.empresa_config
+  add column if not exists factor_hora_extra_doble numeric(8,2) not null default 2.0;
+
+alter table public.empresa_config
+  add column if not exists factor_hora_extra_triple numeric(8,2) not null default 3.0;
 
 alter table public.empresa_config
   add column if not exists pin_kiosco text not null default '1234';
@@ -71,7 +79,30 @@ create table if not exists public.trabajadores (
   descriptor_facial jsonb,
   foto_url text,
   activo boolean not null default true,
+  infonavit_semanal numeric(12,2) not null default 0 check (infonavit_semanal >= 0),
+  prestamo_semanal numeric(12,2) not null default 0 check (prestamo_semanal >= 0),
   created_at timestamptz not null default now()
+);
+
+alter table public.trabajadores
+  add column if not exists infonavit_semanal numeric(12,2) not null default 0;
+
+alter table public.trabajadores
+  add column if not exists prestamo_semanal numeric(12,2) not null default 0;
+
+create table if not exists public.ajustes_nomina_semanal (
+  id uuid primary key default gen_random_uuid(),
+  trabajador_id uuid not null references public.trabajadores (id) on delete cascade,
+  semana_inicio date not null,
+  horas_extra_dobles numeric(8,2) not null default 0 check (horas_extra_dobles >= 0),
+  horas_extra_triples numeric(8,2) not null default 0 check (horas_extra_triples >= 0),
+  bonos_destajo numeric(12,2) not null default 0 check (bonos_destajo >= 0),
+  deduccion_prestamo numeric(12,2) not null default 0 check (deduccion_prestamo >= 0),
+  deduccion_infonavit numeric(12,2) not null default 0 check (deduccion_infonavit >= 0),
+  otras_deducciones numeric(12,2) not null default 0 check (otras_deducciones >= 0),
+  notas text,
+  created_at timestamptz not null default now(),
+  unique (trabajador_id, semana_inicio)
 );
 
 create table if not exists public.dias_festivos (
@@ -189,7 +220,8 @@ begin
     'trabajadores',
     'dias_festivos',
     'registros_checadas',
-    'incidencias'
+    'incidencias',
+    'ajustes_nomina_semanal'
   ]
   loop
     execute format('drop policy if exists %I on public.%I', tabla || '_anon_all', tabla);

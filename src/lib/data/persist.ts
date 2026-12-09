@@ -20,6 +20,12 @@ export function leerEmpresa(): EmpresaConfig | null {
       ...empresa,
       pin_kiosco: pinKioscoDe(empresa.pin_kiosco),
       requerir_prueba_vida: empresa.requerir_prueba_vida !== false,
+      factor_hora_extra_doble: Number.isFinite(Number(empresa.factor_hora_extra_doble))
+        ? Number(empresa.factor_hora_extra_doble)
+        : 2,
+      factor_hora_extra_triple: Number.isFinite(Number(empresa.factor_hora_extra_triple))
+        ? Number(empresa.factor_hora_extra_triple)
+        : 3,
     };
   } catch {
     return null;
@@ -41,7 +47,8 @@ export function leerDatos(): DatosOperacion | null {
   if (!raw) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
-    return esDatos(parsed) ? parsed : null;
+    if (!esDatos(parsed)) return null;
+    return { ...parsed, ajustes: Array.isArray(parsed.ajustes) ? parsed.ajustes : [] };
   } catch {
     return null;
   }

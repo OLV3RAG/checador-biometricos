@@ -2,13 +2,14 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { DiaFestivo, Incidencia, Obra, RegistroChecada, Trabajador } from "@/types/database";
+import type { AjusteNominaSemanal, DiaFestivo, Incidencia, Obra, RegistroChecada, Trabajador } from "@/types/database";
 import { guardarDatos, leerDatos } from "@/lib/data/persist";
 import {
   cargarDatosKiosco,
   cargarDatosRemotos,
   eliminarFestivoRemoto,
   eliminarObraRemota,
+  guardarAjusteRemoto,
   guardarFestivoRemoto,
   guardarIncidenciaRemota,
   guardarObraRemota,
@@ -33,6 +34,7 @@ interface DatosContexto {
   festivos: DiaFestivo[];
   registros: RegistroChecada[];
   incidencias: Incidencia[];
+  ajustes: AjusteNominaSemanal[];
   guardarObra: (obra: Obra) => Promise<void>;
   eliminarObra: (id: string) => Promise<void>;
   guardarTrabajador: (trabajador: Trabajador) => Promise<Trabajador>;
@@ -40,6 +42,7 @@ interface DatosContexto {
   eliminarFestivo: (id: string) => Promise<void>;
   importarFestivos: (festivos: DiaFestivo[]) => Promise<number>;
   guardarIncidencia: (incidencia: Incidencia) => Promise<void>;
+  guardarAjuste: (ajuste: AjusteNominaSemanal) => Promise<void>;
   registrarChecada: (registro: RegistroChecada) => Promise<void>;
   incorporarChecada: (registro: RegistroChecada) => void;
 }
@@ -251,6 +254,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return faltantes.length;
   }
 
+  async function guardarAjuste(ajuste: AjusteNominaSemanal) {
+    await mutar(
+      () => guardarAjusteRemoto(ajuste),
+      (datosActuales) => ({
+        ...datosActuales,
+        ajustes: fusionarPorId(datosActuales.ajustes ?? [], ajuste),
+      }),
+    );
+  }
+
   async function guardarIncidencia(incidencia: Incidencia) {
     await mutar(
       () => guardarIncidenciaRemota(incidencia),
@@ -303,6 +316,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     festivos: datos?.festivos ?? [],
     registros: datos?.registros ?? [],
     incidencias: datos?.incidencias ?? [],
+    ajustes: datos?.ajustes ?? [],
     guardarObra,
     eliminarObra,
     guardarTrabajador,
@@ -310,6 +324,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     eliminarFestivo,
     importarFestivos,
     guardarIncidencia,
+    guardarAjuste,
     registrarChecada,
     incorporarChecada,
   };

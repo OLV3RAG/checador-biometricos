@@ -15,6 +15,8 @@ const empresa: EmpresaConfig = {
   pago_septimo_dia: true,
   pin_kiosco: "1234",
   requerir_prueba_vida: true,
+  factor_hora_extra_doble: 2,
+  factor_hora_extra_triple: 3,
   updated_at: "2026-12-08T00:00:00.000Z",
 };
 
@@ -29,6 +31,8 @@ const trabajador: Trabajador = {
   descriptor_facial: null,
   foto_url: null,
   activo: true,
+  infonavit_semanal: 0,
+  prestamo_semanal: 0,
   created_at: "2026-12-01T00:00:00.000Z",
 };
 
@@ -52,7 +56,14 @@ const resultado: ResultadoNominaTrabajador = {
   pagoFestivos: 0,
   septimoDia: 200,
   descuentoRetardos: 0,
-  salarioNetoSemanal: 1400,
+  pagoHorasExtra: 150,
+  bonosDestajo: 100,
+  deduccionPrestamo: 50,
+  deduccionInfonavit: 80,
+  otrasDeducciones: 20,
+  totalPercepciones: 1650,
+  totalDeducciones: 150,
+  salarioNetoSemanal: 1500,
   salarioEstimadoSemanal: 3200,
 };
 

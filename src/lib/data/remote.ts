@@ -1,4 +1,5 @@
 import type {
+  AjusteNominaSemanal,
   DiaFestivo,
   EmpresaConfig,
   Horario,
@@ -50,6 +51,8 @@ function mapEmpresa(row: EmpresaConfig): EmpresaConfig {
     pago_septimo_dia: Boolean(row.pago_septimo_dia),
     pin_kiosco: pinKioscoDe(row.pin_kiosco),
     requerir_prueba_vida: row.requerir_prueba_vida !== false,
+    factor_hora_extra_doble: numero(row.factor_hora_extra_doble, 2),
+    factor_hora_extra_triple: numero(row.factor_hora_extra_triple, 3),
   };
 }
 
@@ -76,6 +79,8 @@ function mapTrabajador(row: Trabajador): Trabajador {
   return {
     ...row,
     salario_diario: numero(row.salario_diario),
+    infonavit_semanal: numero(row.infonavit_semanal),
+    prestamo_semanal: numero(row.prestamo_semanal),
     descriptor_facial: descriptor(row.descriptor_facial),
   };
 }
@@ -193,28 +198,32 @@ export async function cargarDatosKiosco(): Promise<DatosOperacion> {
       descriptor_facial: descriptor(fila.descriptor_facial),
       activo: fila.activo,
       salario_diario: 0,
+      infonavit_semanal: 0,
+      prestamo_semanal: 0,
       foto_url: null,
       created_at: "",
     })),
     festivos: [],
     registros: registros.data ?? [],
     incidencias: [],
+    ajustes: [],
   };
 }
 
 export async function cargarDatosRemotos(): Promise<DatosOperacion> {
   const supabase = getBrowserClient();
   const desde = `${sumarDias(fechaMX(new Date()), -120)}T00:00:00-06:00`;
-  const [obras, horarios, trabajadores, festivos, registros, incidencias] = await Promise.all([
+  const [obras, horarios, trabajadores, festivos, registros, incidencias, ajustes] = await Promise.all([
     supabase.from("obras").select("*").order("nombre"),
     supabase.from("horarios").select("*").order("nombre"),
     supabase.from("trabajadores").select("*").order("numero_empleado"),
     supabase.from("dias_festivos").select("*").order("fecha"),
     supabase.from("registros_checadas").select("*").gte("fecha_hora", desde).order("fecha_hora"),
     supabase.from("incidencias").select("*").order("fecha"),
+    supabase.from("ajustes_nomina_semanal").select("*").order("semana_inicio"),
   ]);
 
-  for (const resultado of [obras, horarios, trabajadores, festivos, registros, incidencias]) {
+  for (const resultado of [obras, horarios, trabajadores, festivos, registros, incidencias, ajustes]) {
     if (resultado.error) fallo(resultado.error.message);
   }
 
@@ -232,7 +241,27 @@ export async function cargarDatosRemotos(): Promise<DatosOperacion> {
     festivos: (festivos.data ?? []).map(mapFestivo),
     registros: registros.data ?? [],
     incidencias: (incidencias.data ?? []).map(mapIncidencia),
+    ajustes: (ajustes.data ?? []).map(mapAjuste),
   };
+}
+
+function mapAjuste(row: AjusteNominaSemanal): AjusteNominaSemanal {
+  return {
+    ...row,
+    semana_inicio: row.semana_inicio.slice(0, 10),
+    horas_extra_dobles: numero(row.horas_extra_dobles),
+    horas_extra_triples: numero(row.horas_extra_triples),
+    bonos_destajo: numero(row.bonos_destajo),
+    deduccion_prestamo: numero(row.deduccion_prestamo),
+    deduccion_infonavit: numero(row.deduccion_infonavit),
+    otras_deducciones: numero(row.otras_deducciones),
+  };
+}
+
+export async function guardarAjusteRemoto(ajuste: AjusteNominaSemanal): Promise<void> {
+  const supabase = getBrowserClient();
+  const { error } = await supabase.from("ajustes_nomina_semanal").upsert(ajuste);
+  if (error) fallo(error.message);
 }
 
 export async function guardarObraRemota(obra: Obra): Promise<void> {

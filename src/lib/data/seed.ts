@@ -17,6 +17,8 @@ export const EMPRESA_INICIAL: EmpresaConfig = {
   pago_septimo_dia: true,
   pin_kiosco: PIN_KIOSCO_INICIAL,
   requerir_prueba_vida: true,
+  factor_hora_extra_doble: 2,
+  factor_hora_extra_triple: 3,
   updated_at: "2026-01-01T06:00:00.000Z",
 };
 
@@ -57,6 +59,7 @@ export function crearDatosSemilla(ahora = new Date()): DatosOperacion {
       festivos: [],
       registros: [],
       incidencias: [],
+      ajustes: [],
     };
   }
 
@@ -95,10 +98,13 @@ export function crearDatosSemilla(ahora = new Date()): DatosOperacion {
       festivos: [],
       registros: [],
       incidencias: [],
+      ajustes: [],
     };
   }
 
-  const plantilla: Array<Omit<Trabajador, "id" | "created_at" | "foto_url" | "descriptor_facial" | "activo">> = [
+  const plantilla: Array<
+    Omit<Trabajador, "id" | "created_at" | "foto_url" | "descriptor_facial" | "activo" | "infonavit_semanal" | "prestamo_semanal">
+  > = [
     { numero_empleado: "1001", nombre_completo: "Juan Carlos Mendoza", puesto: "Albañil", salario_diario: 580, obra_id: encinos.id, horario_id: jornada.id },
     { numero_empleado: "1002", nombre_completo: "Luis Alberto Ramírez", puesto: "Fierrero", salario_diario: 650, obra_id: encinos.id, horario_id: jornada.id },
     { numero_empleado: "1003", nombre_completo: "Pedro Ignacio Solís", puesto: "Carpintero", salario_diario: 640, obra_id: encinos.id, horario_id: jornada.id },
@@ -115,6 +121,8 @@ export function crearDatosSemilla(ahora = new Date()): DatosOperacion {
     descriptor_facial: null,
     foto_url: null,
     activo: true,
+    infonavit_semanal: 0,
+    prestamo_semanal: 0,
     created_at: creado,
   }));
 
@@ -179,5 +187,6 @@ export function crearDatosSemilla(ahora = new Date()): DatosOperacion {
     festivos,
     registros,
     incidencias,
+    ajustes: [],
   };
 }

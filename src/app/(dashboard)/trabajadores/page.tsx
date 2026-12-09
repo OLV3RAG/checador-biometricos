@@ -21,6 +21,8 @@ interface Formulario {
   nombre_completo: string;
   puesto: string;
   salario_diario: string;
+  infonavit_semanal: string;
+  prestamo_semanal: string;
   obra_id: string;
   horario_id: string;
   foto_url: string | null;
@@ -52,6 +54,8 @@ function vacio(obraId: string, horarioId: string): Formulario {
     nombre_completo: "",
     puesto: "Albañil",
     salario_diario: "",
+    infonavit_semanal: "0",
+    prestamo_semanal: "0",
     obra_id: obraId,
     horario_id: horarioId,
     foto_url: null,
@@ -115,6 +119,8 @@ export default function TrabajadoresPage() {
       nombre_completo: trabajador.nombre_completo,
       puesto: trabajador.puesto,
       salario_diario: String(trabajador.salario_diario),
+      infonavit_semanal: String(trabajador.infonavit_semanal),
+      prestamo_semanal: String(trabajador.prestamo_semanal),
       obra_id: trabajador.obra_id,
       horario_id: trabajador.horario_id,
       foto_url: trabajador.foto_url,
@@ -137,8 +143,13 @@ export default function TrabajadoresPage() {
       return "El número y el nombre son obligatorios.";
     }
     if (!origen.obra_id || !origen.horario_id) return "Asigna una obra y un horario.";
+    const infonavit = Number(origen.infonavit_semanal);
+    const prestamo = Number(origen.prestamo_semanal);
     if (!Number.isFinite(salario) || salario < 0) {
       return "El salario diario debe ser un número mayor o igual a cero.";
+    }
+    if (!Number.isFinite(infonavit) || infonavit < 0 || !Number.isFinite(prestamo) || prestamo < 0) {
+      return "Infonavit y préstamo semanal deben ser montos mayores o iguales a cero.";
     }
     return {
       id: origen.id,
@@ -146,6 +157,8 @@ export default function TrabajadoresPage() {
       nombre_completo: origen.nombre_completo.trim(),
       puesto: origen.puesto.trim() || "Albañil",
       salario_diario: salario,
+      infonavit_semanal: infonavit,
+      prestamo_semanal: prestamo,
       obra_id: origen.obra_id,
       horario_id: origen.horario_id,
       descriptor_facial: origen.descriptor_facial,
@@ -314,6 +327,14 @@ export default function TrabajadoresPage() {
               <label className="text-sm font-medium text-foreground">
                 Salario diario
                 <input className={`${campoClass} mt-1`} inputMode="decimal" value={form.salario_diario} onChange={(evento) => setForm({ ...form, salario_diario: evento.target.value })} required />
+              </label>
+              <label className="text-sm font-medium text-foreground">
+                Infonavit fijo semanal
+                <input className={`${campoClass} mt-1`} inputMode="decimal" value={form.infonavit_semanal} onChange={(evento) => setForm({ ...form, infonavit_semanal: evento.target.value })} />
+              </label>
+              <label className="text-sm font-medium text-foreground">
+                Préstamo fijo semanal
+                <input className={`${campoClass} mt-1`} inputMode="decimal" value={form.prestamo_semanal} onChange={(evento) => setForm({ ...form, prestamo_semanal: evento.target.value })} />
               </label>
               <label className="text-sm font-medium text-foreground">
                 Obra

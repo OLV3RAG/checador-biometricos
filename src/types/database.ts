@@ -23,6 +23,8 @@ export interface Database {
           pago_septimo_dia: boolean;
           pin_kiosco: string;
           requerir_prueba_vida: boolean;
+          factor_hora_extra_doble: number;
+          factor_hora_extra_triple: number;
           updated_at: string;
         };
         Insert: {
@@ -37,6 +39,8 @@ export interface Database {
           pago_septimo_dia?: boolean;
           pin_kiosco?: string;
           requerir_prueba_vida?: boolean;
+          factor_hora_extra_doble?: number;
+          factor_hora_extra_triple?: number;
           updated_at?: string;
         };
         Update: {
@@ -51,6 +55,8 @@ export interface Database {
           pago_septimo_dia?: boolean;
           pin_kiosco?: string;
           requerir_prueba_vida?: boolean;
+          factor_hora_extra_doble?: number;
+          factor_hora_extra_triple?: number;
           updated_at?: string;
         };
         Relationships: [];
@@ -127,6 +133,8 @@ export interface Database {
           descriptor_facial: number[] | null;
           foto_url: string | null;
           activo: boolean;
+          infonavit_semanal: number;
+          prestamo_semanal: number;
           created_at: string;
         };
         Insert: {
@@ -140,6 +148,8 @@ export interface Database {
           descriptor_facial?: number[] | null;
           foto_url?: string | null;
           activo?: boolean;
+          infonavit_semanal?: number;
+          prestamo_semanal?: number;
           created_at?: string;
         };
         Update: {
@@ -153,6 +163,50 @@ export interface Database {
           descriptor_facial?: number[] | null;
           foto_url?: string | null;
           activo?: boolean;
+          infonavit_semanal?: number;
+          prestamo_semanal?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      ajustes_nomina_semanal: {
+        Row: {
+          id: string;
+          trabajador_id: string;
+          semana_inicio: string;
+          horas_extra_dobles: number;
+          horas_extra_triples: number;
+          bonos_destajo: number;
+          deduccion_prestamo: number;
+          deduccion_infonavit: number;
+          otras_deducciones: number;
+          notas: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          trabajador_id: string;
+          semana_inicio: string;
+          horas_extra_dobles?: number;
+          horas_extra_triples?: number;
+          bonos_destajo?: number;
+          deduccion_prestamo?: number;
+          deduccion_infonavit?: number;
+          otras_deducciones?: number;
+          notas?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          trabajador_id?: string;
+          semana_inicio?: string;
+          horas_extra_dobles?: number;
+          horas_extra_triples?: number;
+          bonos_destajo?: number;
+          deduccion_prestamo?: number;
+          deduccion_infonavit?: number;
+          otras_deducciones?: number;
+          notas?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -281,3 +335,4 @@ export type Trabajador = Tablas["trabajadores"]["Row"];
 export type DiaFestivo = Tablas["dias_festivos"]["Row"];
 export type RegistroChecada = Tablas["registros_checadas"]["Row"];
 export type Incidencia = Tablas["incidencias"]["Row"];
+export type AjusteNominaSemanal = Tablas["ajustes_nomina_semanal"]["Row"];

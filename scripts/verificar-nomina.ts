@@ -28,6 +28,8 @@ function persona(salario = 600): Trabajador {
     descriptor_facial: null,
     foto_url: null,
     activo: true,
+    infonavit_semanal: 0,
+    prestamo_semanal: 0,
     created_at: "2026-01-01T00:00:00.000Z",
   };
 }
