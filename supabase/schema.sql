@@ -141,6 +141,32 @@ create table if not exists public.incidencias (
 create index if not exists registros_checadas_trabajador_fecha_idx
   on public.registros_checadas (trabajador_id, fecha_hora desc);
 
+create or replace function public.bloquear_checada_duplicada()
+returns trigger
+language plpgsql
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtext(new.trabajador_id::text)::bigint);
+  if exists (
+    select 1
+    from public.registros_checadas
+    where trabajador_id = new.trabajador_id
+      and id is distinct from new.id
+      and fecha_hora > new.fecha_hora - interval '2 minutes'
+      and fecha_hora < new.fecha_hora + interval '2 minutes'
+  ) then
+    raise exception 'Checada duplicada en menos de 2 minutos';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists registros_checadas_antiduplicado on public.registros_checadas;
+create trigger registros_checadas_antiduplicado
+  before insert on public.registros_checadas
+  for each row
+  execute function public.bloquear_checada_duplicada();
+
 create index if not exists registros_checadas_obra_fecha_idx
   on public.registros_checadas (obra_id, fecha_hora desc);
 

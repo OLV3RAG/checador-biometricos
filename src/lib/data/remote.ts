@@ -309,6 +309,20 @@ export async function guardarIncidenciaRemota(incidencia: Incidencia): Promise<v
 
 export async function insertarChecadaRemota(registro: RegistroChecada): Promise<void> {
   const supabase = getBrowserClient();
+  const instante = new Date(registro.fecha_hora).getTime();
+  if (Number.isFinite(instante)) {
+    const desde = new Date(instante - 120_000).toISOString();
+    const hasta = new Date(instante + 120_000).toISOString();
+    const { data, error: consulta } = await supabase
+      .from("registros_checadas")
+      .select("id")
+      .eq("trabajador_id", registro.trabajador_id)
+      .gte("fecha_hora", desde)
+      .lte("fecha_hora", hasta)
+      .limit(1);
+    if (consulta) fallo(consulta.message);
+    if (data && data.length > 0) fallo("Checada duplicada en menos de 2 minutos");
+  }
   const { error } = await supabase.from("registros_checadas").insert(registro);
   if (error) fallo(error.message);
 }
